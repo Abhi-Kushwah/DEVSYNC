@@ -1,0 +1,17 @@
+package com.devsync.model;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ChatMessage {
+
+    private String sender;
+
+    private String content;
+
+    private String timestamp;
+}
