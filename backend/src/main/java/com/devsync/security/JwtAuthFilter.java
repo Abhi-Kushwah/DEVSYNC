@@ -1,9 +1,12 @@
-
 // package com.devsync.security;
 
-// import jakarta.servlet.*;
-// import jakarta.servlet.http.*;
+// import jakarta.servlet.FilterChain;
+// import jakarta.servlet.ServletException;
+// import jakarta.servlet.http.HttpServletRequest;
+// import jakarta.servlet.http.HttpServletResponse;
+
 // import lombok.RequiredArgsConstructor;
+
 // import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 // import org.springframework.security.core.context.SecurityContextHolder;
 // import org.springframework.security.core.userdetails.UserDetails;
@@ -17,53 +20,86 @@
 // @RequiredArgsConstructor
 // public class JwtAuthFilter extends OncePerRequestFilter {
 
-//     private final JwtService jwtService;
-//     private final CustomUserDetailsService userDetailsService;
+//         private final JwtService jwtService;
 
-//     @Override
-//     protected void doFilterInternal(
-//             HttpServletRequest request,
-//             HttpServletResponse response,
-//             FilterChain filterChain) throws ServletException, IOException {
+//         private final CustomUserDetailsService userDetailsService;
 
-//         String authHeader = request.getHeader("Authorization");
+//         @Override
+//         protected void doFilterInternal(
+//                         HttpServletRequest request,
+//                         HttpServletResponse response,
+//                         FilterChain filterChain)
+//                         throws ServletException, IOException {
 
-//         String token = null;
-//         String email = null;
+//                 String path = request.getServletPath();
 
-//         if (authHeader != null && authHeader.startsWith("Bearer ")) {
+//                 // 🔥 PUBLIC APIs SKIP
+//                 if (path.startsWith("/api/auth")
+//                                 || path.startsWith("/api/task")) {
 
-//             try {
-//                 token = authHeader.substring(7);
-//                 email = jwtService.extractEmail(token);
+//                         filterChain.doFilter(request, response);
 
-//             } catch (Exception e) {
-//                 System.out.println("❌ Invalid Token: " + e.getMessage());
+//                         return;
+//                 }
+
+//                 String authHeader = request.getHeader("Authorization");
+
+//                 String token = null;
+
+//                 String email = null;
+
+//                 if (authHeader != null
+//                                 && authHeader.startsWith("Bearer ")) {
+
+//                         try {
+
+//                                 token = authHeader.substring(7);
+
+//                                 email = jwtService.extractEmail(token);
+
+//                         } catch (Exception e) {
+
+//                                 System.out.println(
+//                                                 "Invalid Token: "
+//                                                                 + e.getMessage());
+
+//                                 filterChain.doFilter(
+//                                                 request,
+//                                                 response);
+
+//                                 return;
+//                         }
+//                 }
+
+//                 if (email != null
+//                                 && SecurityContextHolder
+//                                                 .getContext()
+//                                                 .getAuthentication() == null) {
+
+//                         UserDetails userDetails = userDetailsService
+//                                         .loadUserByUsername(email);
+
+//                         if (jwtService.isTokenValid(
+//                                         token,
+//                                         email)) {
+
+//                                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+//                                                 userDetails,
+//                                                 null,
+//                                                 userDetails.getAuthorities());
+
+//                                 authToken.setDetails(
+//                                                 new WebAuthenticationDetailsSource()
+//                                                                 .buildDetails(request));
+
+//                                 SecurityContextHolder
+//                                                 .getContext()
+//                                                 .setAuthentication(authToken);
+//                         }
+//                 }
+
 //                 filterChain.doFilter(request, response);
-//                 return;
-//             }
 //         }
-
-//         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-//             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-//             if (jwtService.isTokenValid(token, email)) {
-
-//                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-//                         userDetails,
-//                         null,
-//                         userDetails.getAuthorities());
-
-//                 authToken.setDetails(
-//                         new WebAuthenticationDetailsSource().buildDetails(request));
-
-//                 SecurityContextHolder.getContext().setAuthentication(authToken);
-//             }
-//         }
-
-//         filterChain.doFilter(request, response);
-//     }
 // }
 
 package com.devsync.security;
@@ -72,7 +108,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -86,82 +124,65 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private final JwtService jwtService;
-    private final CustomUserDetailsService userDetailsService;
+        private final JwtService jwtService;
+        private final CustomUserDetailsService userDetailsService;
 
-    @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain)
-            throws ServletException, IOException {
+        @Override
+        protected void doFilterInternal(
+                        HttpServletRequest request,
+                        HttpServletResponse response,
+                        FilterChain filterChain)
+                        throws ServletException, IOException {
 
-        // 🔥 Skip Auth APIs
-        String path = request.getServletPath();
+                String path = request.getServletPath();
 
-        if (path.startsWith("/api/auth")) {
+                // ✅ PUBLIC APIs SKIP (FIXED)
+                if (path.startsWith("/api/auth")
+                                || path.startsWith("/api/task")
+                                || path.startsWith("/api/kanban")) {
 
-            filterChain.doFilter(request, response);
+                        filterChain.doFilter(request, response);
+                        return;
+                }
 
-            return;
+                String authHeader = request.getHeader("Authorization");
+                String token = null;
+                String email = null;
+
+                // ✅ SAFE TOKEN EXTRACTION
+                if (authHeader != null && authHeader.startsWith("Bearer ")) {
+
+                        try {
+                                token = authHeader.substring(7);
+                                email = jwtService.extractEmail(token);
+
+                        } catch (Exception e) {
+                                System.out.println("JWT Error: " + e.getMessage());
+                                filterChain.doFilter(request, response);
+                                return;
+                        }
+                }
+
+                // ✅ AUTH SET ONLY IF VALID
+                if (email != null &&
+                                SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+
+                        if (jwtService.isTokenValid(token, email)) {
+
+                                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                                                userDetails,
+                                                null,
+                                                userDetails.getAuthorities());
+
+                                authToken.setDetails(
+                                                new WebAuthenticationDetailsSource().buildDetails(request));
+
+                                SecurityContextHolder.getContext().setAuthentication(authToken);
+                        }
+                }
+
+                filterChain.doFilter(request, response);
         }
-
-        // 🔥 Get Authorization Header
-        String authHeader = request.getHeader("Authorization");
-
-        String token = null;
-        String email = null;
-
-        // 🔥 Extract Token
-        if (authHeader != null &&
-                authHeader.startsWith("Bearer ")) {
-
-            try {
-
-                token = authHeader.substring(7);
-
-                email = jwtService.extractEmail(token);
-
-            } catch (Exception e) {
-
-                System.out.println(
-                        "❌ Invalid Token: "
-                                + e.getMessage());
-
-                filterChain.doFilter(
-                        request,
-                        response);
-
-                return;
-            }
-        }
-
-        // 🔥 Authenticate User
-        if (email != null &&
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication() == null) {
-
-            UserDetails userDetails = userDetailsService
-                    .loadUserByUsername(email);
-
-            if (jwtService.isTokenValid(token, email)) {
-
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities());
-
-                authToken.setDetails(
-                        new WebAuthenticationDetailsSource()
-                                .buildDetails(request));
-
-                SecurityContextHolder
-                        .getContext()
-                        .setAuthentication(authToken);
-            }
-        }
-
-        filterChain.doFilter(request, response);
-    }
 }

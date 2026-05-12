@@ -2,30 +2,33 @@ package com.devsync.service;
 
 import com.devsync.entity.Task;
 import com.devsync.repository.TaskRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class KanbanService {
 
-    private final TaskRepository taskRepository;
+    private final TaskRepository repo;
 
-    // 🔥 Get Tasks By Column
-    public List<Task> getTasksByColumn(String boardColumn) {
-        return taskRepository.findByBoardColumn(boardColumn);
+    public KanbanService(TaskRepository repo) {
+        this.repo = repo;
     }
 
-    // 🔥 Move Task
-    public Task moveTask(Long taskId, String newColumn) {
+    public Task create(Task task) {
+        task.setBoardColumn("todo");
+        task.setStatus("todo");
+        return repo.save(task);
+    }
 
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("Task not found"));
+    public List<Task> getByColumn(String column) {
+        return repo.findByBoardColumn(column);
+    }
 
-        task.setBoardColumn(newColumn);
-
-        return taskRepository.save(task);
+    public Task move(Long id, String column) {
+        Task task = repo.findById(id).orElseThrow();
+        task.setBoardColumn(column);
+        task.setStatus(column);
+        return repo.save(task);
     }
 }
